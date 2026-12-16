@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>译</title>
+<link rel="stylesheet" href="card.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="card">
+      <div class="head">
+        <span class="dot"></span>
+        <span class="meta" id="meta">翻译中</span>
+        <button class="close" id="close" title="关闭 (Esc)">×</button>
+      </div>
+      <div class="body loading" id="body"><span class="spinner"></span><span class="txt">正在翻译…</span></div>
+      <div class="origin hidden" id="origin"></div>
+      <div class="foot hidden" id="foot">
+        <button class="btn" data-act="copy">复制译文</button>
+        <button class="btn" data-act="speak">朗读</button>
+      </div>
+    </div>
+  </div>
+  <script src="card.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "本地划词翻译",
+  "version": "1.0.0",
+  "description": "选中文字弹出按钮，点击即翻译。支持 Google 免费接口与 DeepSeek，本地缓存。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://api.mymemory.translated.net/*",
+    "https://api.deepseek.com/*",
+    "https://translate.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "划词翻译"
+  }
+}

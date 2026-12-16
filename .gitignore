@@ -1,0 +1,38 @@
+# 依赖
+node_modules/
+.pnp.*
+jspm_packages/
+
+# 构建产物
+dist/
+build/
+out/
+*.local
+
+# 日志与缓存
+*.log
+npm-debug.log*
+logs/
+.cache/
+.turbo/
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 编辑器 / 系统
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.bak
+*.swp
+/bin
+*.jar
