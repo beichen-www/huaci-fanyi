@@ -9,7 +9,7 @@
 <body>
 <div class="wrap">
   <h1>划词翻译</h1>
-  <p class="sub">全系统划词：选中文字点「译」或按 <span class="kbd">Alt</span> + <span class="kbd">T</span>，托盘常驻，关掉本窗口也不会退出</p>
+  <p class="sub">全系统划词：拖选文字点「译」或按 <span class="kbd">Alt</span> + <span class="kbd">T</span>，托盘常驻，关掉本窗口也不会退出</p>
 
   <div class="panel">
     <div class="row">
@@ -51,6 +51,31 @@
         <option value="0">暂时关闭</option>
       </select>
     </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label class="lbl">触发范围</label>
+      <select id="appMode">
+        <option value="all">所有应用</option>
+        <option value="whitelist">仅列表中的应用</option>
+        <option value="blacklist">排除列表中的应用</option>
+      </select>
+    </div>
+    <div class="row list-row">
+      <label class="lbl">应用列表</label>
+      <div class="app-list-box">
+        <ul id="appList"></ul>
+        <div class="app-add">
+          <button class="btn" id="detectApp">添加当前应用</button>
+          <span id="detectTip"></span>
+        </div>
+      </div>
+    </div>
+    <p class="hint">
+      拖选后只在触发范围内的应用弹出「译」按钮；<span class="kbd">Alt</span> + <span class="kbd">T</span> 不受范围限制。
+      点「添加当前应用」后 3 秒内切换到目标程序即可自动加入（程序名如 chrome.exe）。
+    </p>
   </div>
 
   <div class="panel" id="mmPanel">

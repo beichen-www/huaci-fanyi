@@ -87,7 +87,7 @@ huaci-fanyi/
 
 ## 七、桌面版（全系统划词）
 
-桌面版已经实现，在 [`desktop/`](desktop/README.md)：Electron 托盘常驻，任意程序里拖选/双击选词 → 点「译」或按 `Alt + T` → 出译文卡片。运行方式、设置与限制见 [desktop/README.md](desktop/README.md)。
+桌面版已经实现，在 [`desktop/`](desktop/README.md)：Electron 托盘常驻，任意程序里拖选文字 → 点「译」或按 `Alt + T` → 出译文卡片（可设置触发范围，默认排除资源管理器）。运行方式、设置与限制见 [desktop/README.md](desktop/README.md)。
 
 <details>
 <summary>当初的选型笔记</summary>

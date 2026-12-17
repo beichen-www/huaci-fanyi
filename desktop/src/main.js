@@ -1,5 +1,5 @@
 /* 划词翻译 · 桌面版主进程
- * 职责：托盘常驻、全局鼠标钩子（检测拖选/双击）、全局快捷键、译文卡片窗口、设置窗口。
+ * 职责：托盘常驻、全局鼠标钩子（检测拖选）、全局快捷键、译文卡片窗口、设置窗口。
  */
 const path = require('path');
 const {
@@ -15,11 +15,19 @@ const ROOT = path.join(__dirname, '..');
 const PRELOAD = path.join(__dirname, 'preload.js');
 
 let isDesktopForeground = () => false;
+let getForegroundExe = () => '';
 try {
   const koffi = require('koffi');
   const user32 = koffi.load('user32.dll');
+  const kernel32 = koffi.load('kernel32.dll');
   const GetForegroundWindow = user32.func('void* __stdcall GetForegroundWindow()');
   const GetClassNameW = user32.func('int __stdcall GetClassNameW(void* hwnd, void* buf, int max)');
+  const GetWindowThreadProcessId = user32.func('int __stdcall GetWindowThreadProcessId(void* hwnd, void* outPid)');
+  const OpenProcess = kernel32.func('void* __stdcall OpenProcess(uint32 access, int inherit, uint32 pid)');
+  const QueryFullProcessImageNameW = kernel32.func('int __stdcall QueryFullProcessImageNameW(void* proc, uint32 flags, void* buf, void* sizePtr)');
+  const CloseHandle = kernel32.func('int __stdcall CloseHandle(void* h)');
+  const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
   isDesktopForeground = () => {
     try {
       const h = GetForegroundWindow();
@@ -31,7 +39,31 @@ try {
       return cls === 'Progman' || cls === 'WorkerW';
     } catch (e) { return false; }
   };
-} catch (e) { /* 拿不到前台窗口信息时退化为不拦截 */ }
+
+  getForegroundExe = () => {
+    try {
+      const h = GetForegroundWindow();
+      if (!h) return '';
+      const pidBuf = Buffer.alloc(4);
+      if (!GetWindowThreadProcessId(h, pidBuf)) return '';
+      const pid = pidBuf.readUInt32LE(0);
+      if (!pid) return '';
+      const proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+      if (!proc) return '';
+      try {
+        const sizeBuf = Buffer.alloc(4);
+        sizeBuf.writeUInt32LE(1024, 0);
+        const nameBuf = Buffer.alloc(2048);
+        if (!QueryFullProcessImageNameW(proc, 0, nameBuf, sizeBuf)) return '';
+        const chars = Math.min(sizeBuf.readUInt32LE(0), 1024);
+        const full = nameBuf.toString('ucs2', 0, chars * 2);
+        return full.split(/[\\/]/).pop() || '';
+      } finally {
+        CloseHandle(proc);
+      }
+    } catch (e) { return ''; }
+  };
+} catch (e) { /* 拿不到前台窗口信息时退化为不拦截、不过滤 */ }
 
 const CARD_WIDTH = 424;   // 384px 卡片 + 两侧各 20px 透明留白（放阴影）
 const CARD_MIN_H = 120;
@@ -47,7 +79,6 @@ let hookStarted = false;
 let quitting = false;
 let downInfo = null;
 let pendingTrigger = null;
-let lastClick = null;
 
 let cardAnchor = null;
 let cardHeight = 180;
@@ -123,7 +154,7 @@ function openOptions() {
   }
   optionsWin = new BrowserWindow({
     width: 720,
-    height: 660,
+    height: 780,
     minWidth: 560,
     minHeight: 520,
     title: '划词翻译 · 设置',
@@ -268,6 +299,20 @@ function onMouseDown(e) {
   if (triggerWin && !triggerWin.isDestroyed() && triggerWin.isVisible() && !pointInBounds(triggerWin.getBounds(), pt)) hideTrigger();
 }
 
+// 按设置的触发范围过滤：黑名单/白名单匹配前台程序 exe 名
+function appAllowed() {
+  const s = store.getSettings();
+  const mode = s.appFilterMode || 'all';
+  if (mode === 'all') return true;
+  const exe = (getForegroundExe() || '').toLowerCase();
+  if (!exe) return mode !== 'whitelist';   // 拿不到进程名：白名单下宁可不弹，黑名单下放行
+  const list = (Array.isArray(s.appList) ? s.appList : [])
+    .map((n) => String(n).trim().toLowerCase())
+    .filter(Boolean);
+  const hit = list.includes(exe) || list.some((n) => !n.includes('.') && n + '.exe' === exe);
+  return mode === 'whitelist' ? hit : !hit;
+}
+
 function onMouseUp(e) {
   const info = downInfo;
   downInfo = null;
@@ -278,21 +323,9 @@ function onMouseUp(e) {
   if (overOwnWindows(pt) || overOwnWindows(info.pt)) return;   // 在我们自己的窗口里操作，不弹「译」
 
   const dist = Math.hypot(e.x - info.x, e.y - info.y);
-  const isDrag = dist >= 6;
-  let isMultiClick = false;
-  if (isDrag) {
-    lastClick = null;
-  } else {
-    // 不用钩子自带的 clicks：它会把不同位置的连续点击也累加；自己按时间 + 位置判定
-    const now = Date.now();
-    const prev = lastClick;
-    const isSameSpot = !!prev && now - prev.t <= 450 && Math.hypot(e.x - prev.x, e.y - prev.y) <= 6;
-    const count = isSameSpot ? prev.count + 1 : 1;
-    lastClick = { t: now, x: e.x, y: e.y, count };
-    isMultiClick = count >= 2;
-  }
-  if (!isDrag && !isMultiClick) return;
-  if (isDesktopForeground()) return;   // 在桌面上点击/双击/框选不弹「译」
+  if (dist < 6) return;                 // 只认拖选划词，单击/双击不弹「译」
+  if (isDesktopForeground()) return;    // 在桌面上框选不弹「译」
+  if (!appAllowed()) return;            // 不在触发范围内的应用不弹「译」
 
   // 等源程序把选区更新完
   pendingTrigger = setTimeout(() => {
@@ -361,7 +394,7 @@ function refreshTrayMenu() {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(ROOT, 'assets/tray.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
-  tray.setToolTip('划词翻译 · 选中文字后按 Alt+T');
+  tray.setToolTip('划词翻译 · 拖选文字后点「译」或按 Alt+T');
   tray.on('click', () => openOptions());
   refreshTrayMenu();
 }
@@ -369,6 +402,8 @@ function createTray() {
 /* ---------------- IPC ---------------- */
 function setupIpc() {
   ipcMain.handle('settings:get', () => store.getSettings());
+
+  ipcMain.handle('foreground:getExe', () => getForegroundExe());
 
   ipcMain.handle('settings:save', (_e, s) => {
     const saved = store.saveSettings(s);
@@ -421,7 +456,7 @@ function notifyStarted() {
   try {
     new Notification({
       title: '划词翻译已在后台运行',
-      body: '选中文字后点「译」或按 Alt+T；点击托盘图标可打开设置',
+      body: '拖选文字后点「译」或按 Alt+T；点击托盘图标可打开设置',
       icon: path.join(ROOT, 'assets/icon.png'),
       silent: true
     }).show();

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('hcfy', {
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
   testTranslate: () => ipcRenderer.invoke('translate:test'),
   clearCache: () => ipcRenderer.invoke('cache:clear'),
+  getForegroundExe: () => ipcRenderer.invoke('foreground:getExe'),
 
   // 译文卡片窗口
   cardResize: (height) => ipcRenderer.send('card:resize', height),

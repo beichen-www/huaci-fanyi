@@ -9,7 +9,9 @@ const DEFAULTS = {
   deepseekKey: '',
   deepseekModel: 'deepseek-chat',
   mymemoryEmail: '',
-  enabled: true
+  enabled: true,
+  appFilterMode: 'blacklist',   // all | whitelist | blacklist
+  appList: ['explorer.exe']     // 触发「译」按钮的应用程序 exe 名，不区分大小写
 };
 
 const CACHE_PREFIX = 'cache:';
@@ -27,6 +29,10 @@ function load() {
     data = {};
   }
   data.settings = Object.assign({}, DEFAULTS, data.settings || {});
+  const s = data.settings;
+  if (!['all', 'whitelist', 'blacklist'].includes(s.appFilterMode)) s.appFilterMode = 'all';
+  if (!Array.isArray(s.appList)) s.appList = [];
+  s.appList = s.appList.map((x) => String(x).trim()).filter(Boolean);
   data.cache = data.cache && typeof data.cache === 'object' ? data.cache : {};
   return data;
 }
